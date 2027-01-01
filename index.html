@@ -58,7 +58,7 @@ f.meal.innerHTML=opts(MEALS);f.col.innerHTML=opts(COLS,1);f.tag.innerHTML=opts(T
 // cộng kg: bỏ ngoặc, xương, số quả, số đi liền chữ
 const kg=s=>(String(s||'').replace(/\(.*?\)|xương[^·]*|\d+ quả/gi,'').match(/(?<![\d,])\d+(,\d+)?(?![\d,a-z])/gi)||[]).reduce((a,n)=>a+parseFloat(n.replace(',','.')),0);
 function card(x,full){const tags=(x.tag||'').split(' · ').filter(Boolean).map(t=>`<small class="${t=='Kiêng Iod'?'iod':'kid'}">${t}</small>`).join('');
-return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${x.meat&&full!=2?`<small>Thịt: ${esc(x.meat)}</small>`:''}${x.veg&&full!=1?`<small>Rau: ${esc(x.veg)}</small>`:''}${x.note?`<small class="bad">${esc(x.note)}</small>`:''}</button>`}
+return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${x.meat&&full!=2?`<small>Thịt: ${esc(x.meat)}</small>`:''}${x.veg&&full!=1?`<small>Rau: ${esc(x.veg)}</small>`:''}${x.ok||VOCAB.includes(x.name)?'':'<small class="bad">soát chính tả</small>'}${x.note?`<small class="bad">${esc(x.note)}</small>`:''}</button>`}
 function draw(){
 $('#tabs').innerHTML=TABS.map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
 const all=items(),k=tab==1?'meat':'veg',list=tab?all.filter(x=>x[k]||(tab==1?MEAT:VEG).test(x.name)):all;let h='';
@@ -77,7 +77,7 @@ if(r=='del'&&edit){db.days[d]=a.filter(x=>x!==edit);save('Xoá '+edit.name)}
 if(r!='save')return;
 const names=f.name.value.split('\n').map(s=>s.trim()).filter(Boolean);if(!names.length)return;
 const v={meal:f.meal.value,col:+f.col.value,tag:f.tag.value,meat:f.meat.value,veg:f.veg.value,note:f.note.value};
-if(edit){const old=[edit.meat,edit.veg].filter(Boolean).join(' / ');Object.assign(edit,v,{name:names.join(' ')});save(`Sửa ${edit.name}: ${old||'chưa có'} → ${[v.meat,v.veg].filter(Boolean).join(' / ')||'chưa có'}`)}
+if(edit){const old=[edit.meat,edit.veg].filter(Boolean).join(' / ');Object.assign(edit,v,{name:names.join(' '),ok:1});save(`Sửa ${edit.name}: ${old||'chưa có'} → ${[v.meat,v.veg].filter(Boolean).join(' / ')||'chưa có'}`)}
 else{names.forEach((name,i)=>a.push({id:Date.now()+'-'+i,name,...v}));db.days[d]=a;save('Thêm '+names.join(', '))}};
 document.body.onclick=e=>{const b=e.target.closest('button');if(!b)return;
 if(b.dataset.tab){tab=+b.dataset.tab;draw()}
@@ -97,9 +97,11 @@ for(const [n,file] of files.entries())try{st.textContent='Đang chuẩn bị đ�
 const r=await readMenu(file,p=>st.textContent=`Đang đọc ảnh ${n+1}/${files.length}: ${p}%`),mine=x=>r.patient?x.col>0:x.col==0,key=x=>x.meal+'|'+x.col+'|'+x.name.toLowerCase();
 for(const [d,list] of Object.entries(r.days)){const old=db.days[d]||[],map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
 const bare=s=>s.normalize('NFD').replace(/\p{M}|[^a-zA-ZđĐ ]/gu,'').toLowerCase().trim(),
-words=VOCAB.concat(Object.values(db.days).flat().map(x=>x.name)).map(n=>[bare(n),n]),
-fix=n=>{const q=bare(n);let best=words.find(w=>w[0]==q),low=Math.floor(q.length*.18)+1;if(!best)for(const w of words){const v=dist(q,w[0]);if(v<low){low=v;best=w}}return best?best[1]:n};
-list.forEach(x=>x.name=fix(x.name));
+good=x=>x.ok||VOCAB.includes(x.name),words=VOCAB.concat(Object.values(db.days).flat().filter(x=>x.ok).map(x=>x.name)).map(n=>[bare(n),n]),
+pick=(q,set,lim,gap)=>{let best=null,d1=99,d2=99;for(const w of set){const v=dist(q,w[0]);if(v<d1){if(best&&best[0]!=w[0])d2=d1;d1=v;best=w}else if(v<d2&&w[0]!=best[0])d2=v}return best&&d1<=lim&&d2-d1>=gap?best[1]:null},
+fix=x=>{const q=bare(x.name),n=q.length,local=(db.days[d]||[]).filter(o=>o.meal==x.meal&&o.col==x.col&&good(o)).map(o=>[bare(o.name),o.name]);
+return pick(q,local,n*.45,1)||pick(q,words,n*.18,0)||pick(q,words,n*.34,2)||x.name};
+list.forEach(x=>x.name=fix(x));
 const fresh=list.map((x,i)=>{const o=map.get(key(x));if(o)used.add(o);return{...x,id:d+(r.patient?'-b':'-n')+i+'-'+Date.now(),meat:o?.meat||'',veg:o?.veg||'',note:o?.note||''}});
 const left=old.filter(x=>mine(x)&&(x.meat||x.veg)&&!used.has(x)).map(x=>({...x,note:'Không thấy trong ảnh mới, kiểm tra lại'}));
 db.days[d]=old.filter(x=>!mine(x)).concat(fresh,left)}
