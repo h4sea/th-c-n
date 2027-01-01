@@ -1,0 +1,1 @@
+{"name": "Thực đơn Phenikaa", "short_name": "Thực đơn", "start_url": "./", "display": "standalone", "background_color": "#0f6b4f", "theme_color": "#0f6b4f", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}

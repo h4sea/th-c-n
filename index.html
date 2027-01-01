@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Thực đơn">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<title>Thực đơn Phenikaa</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f1;--card:#fff;--ink:#1c2620;--mut:#667068;--line:#dde1da;--acc:#0f6b4f;--iod:#a8500c;--kid:#1d5fa8;--bad:#b3261e}
+@media(prefers-color-scheme:dark){:root{--bg:#121613;--card:#1c221e;--ink:#e8ede9;--mut:#9aa69d;--line:#303832;--acc:#49b892;--iod:#f0a060;--kid:#7db4f0;--bad:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.35 -apple-system,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 8px calc(76px + env(safe-area-inset-bottom))}
+button,input,select,textarea,.b{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+header,nav,footer{display:flex;gap:6px;margin:8px 0}
+header input,nav button,footer>*{flex:1;text-align:center}
+nav button.on{background:var(--acc);color:var(--bg);font-weight:600}
+footer{position:fixed;left:8px;right:8px;bottom:env(safe-area-inset-bottom)}
+h3{font-size:14px;margin:14px 0 6px;color:var(--acc)}
+.g{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;align-items:start}
+.g>div{display:grid;gap:4px}
+.h{font-size:11px;color:var(--mut)}
+.d{display:block;width:100%;text-align:left;padding:7px;overflow-wrap:anywhere}
+.l .d{margin-bottom:4px}
+small{display:block;font-size:11px;color:var(--mut)}
+.kid{color:var(--kid)}.iod{color:var(--iod)}.bad{color:var(--bad)}
+dialog{width:94%;max-width:460px;border:0;border-radius:14px;background:var(--bg);color:var(--ink);padding:14px}
+dialog>form{display:grid;gap:8px}
+dialog input,dialog textarea,dialog select{width:100%}
+</style></head><body>
+<header><button id="prev" aria-label="Ngày trước">‹</button><input type="date" id="day"><button id="next" aria-label="Ngày sau">›</button></header>
+<nav id="tabs"></nav><main id="view"></main>
+<footer><button id="add">+ Món</button><label class="b">Nhập file<input type="file" id="imp" accept=".json,application/json" hidden></label><button id="exp">Xuất file</button></footer>
+<dialog id="dlg"><form method="dialog">
+<select name="meal"></select><select name="col"></select>
+<textarea name="name" rows="3" placeholder="Tên món (thêm nhiều món: mỗi dòng một món)"></textarea>
+<select name="tag"></select>
+<input name="meat" placeholder="Thịt, cá (kg). VD: sbb 9 · nm 4">
+<input name="veg" placeholder="Rau, củ (kg). VD: rau ngót 7">
+<input name="note" placeholder="Ghi chú">
+<button value="save">Lưu</button><button value="del">Xoá món</button><button value="no">Huỷ</button>
+</form></dialog>
+<script>
+const $=s=>document.querySelector(s),MEALS=['Sáng','Trưa','Bữa phụ 15h','Tối','Khác'],COLS=['Nhân viên','Bệnh nhân','Riêng BN'],TABS=['Thực đơn tổng','Thịt','Rau'],
+TAGS=['','Trẻ em','Kiêng Iod','Trẻ em · Kiêng Iod','Nhi','Phụ sản','Nhi · Phụ sản'],
+MEAT=/thịt|gà|bò|sườn|cá|tôm|chả|ngan|cua|trứng|giò|mực|heo|lợn|bê hầm|xương|mọc|riêu/i,
+VEG=/rau|cải|canh|giá|bí|su su|bắp|muống|mướp|củ|dưa|ngồng|đậu|đỗ|khoai|ngô|măng|nấm|hoa lơ|cà /i,
+KEY='thucdon-v1';
+let db={days:{},log:[]},tab=0,edit=null;
+try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const items=()=>db.days[day.value]||[];
+const day=$('#day'),dlg=$('#dlg'),f=dlg.querySelector('form').elements;
+const now=new Date(),iso=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+day.value=iso(now);
+const opts=(a,num)=>a.map((t,i)=>`<option value="${num?i:t}">${t||'(không phân nhóm)'}</option>`).join('');
+f.meal.innerHTML=opts(MEALS);f.col.innerHTML=opts(COLS,1);f.tag.innerHTML=opts(TAGS);
+// cộng kg: bỏ ngoặc, xương, số quả, số đi liền chữ
+const kg=s=>(String(s||'').replace(/\(.*?\)|xương[^·]*|\d+ quả/gi,'').match(/(?<![\d,])\d+(,\d+)?(?![\d,a-z])/gi)||[]).reduce((a,n)=>a+parseFloat(n.replace(',','.')),0);
+function card(x,full){const tags=(x.tag||'').split(' · ').filter(Boolean).map(t=>`<small class="${t=='Kiêng Iod'?'iod':'kid'}">${t}</small>`).join('');
+return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${full?`<small>${esc(x.meal)} · ${COLS[x.col]||''}</small>`:''}${x.meat&&full!=2?`<small>Thịt: ${esc(x.meat)}</small>`:''}${x.veg&&full!=1?`<small>Rau: ${esc(x.veg)}</small>`:''}${x.note?`<small class="bad">${esc(x.note)}</small>`:''}</button>`}
+function draw(){
+$('#tabs').innerHTML=TABS.map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
+const all=items();let h='';
+if(!all.length)h='<p>Ngày này chưa có thực đơn. Bấm “Nhập file” hoặc “+ Món”.</p>';
+else if(tab==0){h='<div class="g h">'+COLS.map(c=>`<span>${c}</span>`).join('')+'</div>';
+for(const m of MEALS){const a=all.filter(x=>x.meal==m);if(a.length)h+=`<h3>${m}</h3><div class="g">`+COLS.map((c,i)=>'<div>'+a.filter(x=>x.col==i).map(x=>card(x)).join('')+'</div>').join('')+'</div>'}
+const log=db.log.filter(l=>l.d==day.value).slice(-8).reverse();
+if(log.length)h+='<h3>Thay đổi gần đây</h3>'+log.map(l=>`<small>${esc(l.t)} · ${esc(l.s)}</small>`).join('')}
+else{const k=tab==1?'meat':'veg',re=tab==1?MEAT:VEG,a=all.filter(x=>x[k]||re.test(x.name));
+h=`<h3>Tổng ${TABS[tab].toLowerCase()} đã nhập: ${+a.reduce((s,x)=>s+kg(x[k]),0).toFixed(1)} kg</h3>`;
+for(const m of MEALS){const b=a.filter(x=>x.meal==m);if(b.length)h+=`<h3>${m}</h3><div class="l">`+b.map(x=>card(x,tab)).join('')+'</div>'}}
+$('#view').innerHTML=h}
+function save(s){db.log.push({d:day.value,t:new Date().toLocaleString('vi-VN'),s});db.log=db.log.slice(-300);
+try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Không lưu được, hãy xuất file để giữ dữ liệu.')}draw()}
+function open(x){edit=x;for(const k of ['name','meat','veg','note','tag'])f[k].value=x?x[k]||'':'';f.meal.value=x?x.meal:'Sáng';f.col.value=x?x.col:0;dlg.returnValue='';dlg.showModal()}
+dlg.onclose=()=>{const r=dlg.returnValue,d=day.value,a=db.days[d]||[];
+if(r=='del'&&edit){db.days[d]=a.filter(x=>x!==edit);save('Xoá '+edit.name)}
+if(r!='save')return;
+const names=f.name.value.split('\n').map(s=>s.trim()).filter(Boolean);if(!names.length)return;
+const v={meal:f.meal.value,col:+f.col.value,tag:f.tag.value,meat:f.meat.value,veg:f.veg.value,note:f.note.value};
+if(edit){const old=[edit.meat,edit.veg].filter(Boolean).join(' / ');Object.assign(edit,v,{name:names.join(' ')});save(`Sửa ${edit.name}: ${old||'chưa có'} → ${[v.meat,v.veg].filter(Boolean).join(' / ')||'chưa có'}`)}
+else{names.forEach((name,i)=>a.push({id:Date.now()+'-'+i,name,...v}));db.days[d]=a;save('Thêm '+names.join(', '))}};
+document.body.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.dataset.tab){tab=+b.dataset.tab;draw()}
+if(b.dataset.id)open(items().find(x=>x.id==b.dataset.id))};
+$('#add').onclick=()=>open(null);
+const move=n=>{const d=new Date((day.value||iso(now))+'T12:00');d.setDate(d.getDate()+n);day.value=iso(d);draw()};
+$('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);day.onchange=draw;
+$('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),ds=Object.keys(j.days);
+if(ds.some(d=>db.days[d])&&!confirm('Ghi đè các ngày trùng?'))return;
+Object.assign(db.days,j.days);day.value=ds.includes(day.value)?day.value:ds.sort().pop();save('Nhập file '+ds.length+' ngày')}catch(x){alert('File không đúng định dạng.')}e.target.value=''};
+$('#exp').onclick=async()=>{const file=new File([JSON.stringify(db)],'thucdon_'+iso(new Date())+'.json',{type:'application/json'});
+if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
+const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()};
+draw();
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+</script></body></html>
