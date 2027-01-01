@@ -29,7 +29,7 @@ dialog input,dialog textarea,dialog select{width:100%}
 </style></head><body>
 <header><button id="prev" aria-label="Ngày trước">‹</button><input type="date" id="day"><button id="next" aria-label="Ngày sau">›</button></header>
 <nav id="tabs"></nav><p id="st" role="status"></p><main id="view"></main>
-<footer><button id="add">+ Món</button><label class="b">Nhập ảnh<input type="file" id="img" accept="image/*" multiple hidden></label><label class="b">Nhập file<input type="file" id="imp" accept=".json,application/json" hidden></label><button id="exp">Xuất file</button></footer>
+<footer><button id="add">+ Món</button><label class="b">Nhập file<input type="file" id="imp" accept=".json,.txt,.xlsx,.xls,image/*" multiple hidden></label><button id="exp">Xuất file</button></footer>
 <dialog id="dlg"><form method="dialog">
 <select name="meal"></select><select name="col"></select>
 <textarea name="name" rows="3" placeholder="Tên món (thêm nhiều món: mỗi dòng một món)"></textarea>
@@ -39,7 +39,7 @@ dialog input,dialog textarea,dialog select{width:100%}
 <input name="note" placeholder="Ghi chú">
 <button value="save">Lưu</button><button value="del">Xoá món</button><button value="no">Huỷ</button>
 </form></dialog>
-<script src="tesseract.min.js"></script><script src="vocab.js"></script><script src="ocr.js"></script>
+<script src="tesseract.min.js"></script><script src="vocab.js"></script><script src="ocr.js"></script><script src="xlsx.mini.min.js"></script>
 <script>
 const $=s=>document.querySelector(s),MEALS=['Sáng','Trưa','Bữa phụ 15h','Tối','Khác'],COLS=['Nhân viên','Bệnh nhân','Riêng BN'],TABS=['Thực đơn tổng','Thịt','Rau'],
 TAGS=['','Trẻ em','Kiêng Iod','Trẻ em · Kiêng Iod','Nhi','Phụ sản','Nhi · Phụ sản'],
@@ -62,7 +62,7 @@ return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${x.meat&&
 function draw(){
 $('#tabs').innerHTML=TABS.map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
 const all=items(),k=tab==1?'meat':'veg',list=tab?all.filter(x=>x[k]||(tab==1?MEAT:VEG).test(x.name)):all;let h='';
-if(!all.length)h='<p>Ngày này chưa có thực đơn. Bấm “Nhập ảnh”, “Nhập file” hoặc “+ Món”.</p>';
+if(!all.length)h='<p>Ngày này chưa có thực đơn. Bấm “Nhập file” (ảnh, Excel, .txt) hoặc “+ Món”.</p>';
 else{if(tab)h=`<h3>Tổng ${TABS[tab].toLowerCase()} đã nhập: ${+list.reduce((s,x)=>s+kg(x[k]),0).toFixed(1)} kg</h3>`;
 h+='<div class="g h">'+COLS.map(c=>`<span>${c}</span>`).join('')+'</div>';
 for(const m of MEALS){const a=list.filter(x=>x.meal==m);if(a.length)h+=`<h3>${m}</h3><div class="g">`+COLS.map((c,i)=>'<div>'+a.filter(x=>x.col==i).map(x=>card(x,tab)).join('')+'</div>').join('')+'</div>'}
@@ -85,28 +85,9 @@ if(b.dataset.id)open(items().find(x=>x.id==b.dataset.id))};
 $('#add').onclick=()=>open(null);
 const move=n=>{const d=new Date((day.value||iso(now))+'T12:00');d.setDate(d.getDate()+n);day.value=iso(d);draw()};
 $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);day.onchange=draw;
-$('#imp').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text()),ds=Object.keys(j.days);
-if(ds.some(d=>db.days[d])&&!confirm('Ghi đè các ngày trùng?'))return;
-Object.assign(db.days,j.days);day.value=ds.includes(day.value)?day.value:ds.sort().pop();save('Nhập file '+ds.length+' ngày')}catch(x){alert('File không đúng định dạng.')}e.target.value=''};
 $('#exp').onclick=async()=>{const file=new File([JSON.stringify(db)],'thucdon_'+iso(new Date())+'.json',{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()};
-const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!=b[j-1]));p=c}return p[b.length]};
-$('#img').onchange=async e=>{const files=[...e.target.files],st=$('#st');e.target.value='';
-for(const [n,file] of files.entries())try{st.textContent='Đang chuẩn bị đọc ảnh…';
-const r=await readMenu(file,p=>st.textContent=`Đang đọc ảnh ${n+1}/${files.length}: ${p}%`),mine=x=>r.patient?x.col>0:x.col==0,key=x=>x.meal+'|'+x.col+'|'+x.name.toLowerCase();
-for(const [d,list] of Object.entries(r.days)){const old=db.days[d]||[],map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
-const bare=s=>s.normalize('NFD').replace(/\p{M}|[^a-zA-ZđĐ ]/gu,'').toLowerCase().trim(),
-good=x=>x.ok||VOCAB.includes(x.name),words=VOCAB.concat(Object.values(db.days).flat().filter(x=>x.ok).map(x=>x.name)).map(n=>[bare(n),n]),
-pick=(q,set,lim,gap)=>{let best=null,d1=99,d2=99;for(const w of set){const v=dist(q,w[0]);if(v<d1){if(best&&best[0]!=w[0])d2=d1;d1=v;best=w}else if(v<d2&&w[0]!=best[0])d2=v}return best&&d1<=lim&&d2-d1>=gap?best[1]:null},
-fix=x=>{const q=bare(x.name),n=q.length,local=(db.days[d]||[]).filter(o=>o.meal==x.meal&&o.col==x.col&&good(o)).map(o=>[bare(o.name),o.name]);
-return pick(q,local,n*.45,1)||pick(q,words,n*.18,0)||pick(q,words,n*.34,2)||x.name};
-list.forEach(x=>x.name=fix(x));
-const fresh=list.map((x,i)=>{const o=map.get(key(x));if(o)used.add(o);return{...x,id:d+(r.patient?'-b':'-n')+i+'-'+Date.now(),meat:o?.meat||'',veg:o?.veg||'',note:o?.note||''}});
-const left=old.filter(x=>mine(x)&&(x.meat||x.veg)&&!used.has(x)).map(x=>({...x,note:'Không thấy trong ảnh mới, kiểm tra lại'}));
-db.days[d]=old.filter(x=>!mine(x)).concat(fresh,left)}
-day.value=Object.keys(r.days)[0];st.textContent='Đã đọc xong. Hãy soát lại tên món, bấm vào món để sửa.';save('Nhập ảnh thực đơn '+(r.patient?'bệnh nhân':'nhân viên'))}
-catch(x){st.textContent='Không đọc được ảnh: '+(x.message||x)}};
 draw();
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
-</script></body></html>
+</script><script src="imp.js"></script></body></html>
