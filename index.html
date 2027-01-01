@@ -58,18 +58,16 @@ f.meal.innerHTML=opts(MEALS);f.col.innerHTML=opts(COLS,1);f.tag.innerHTML=opts(T
 // cộng kg: bỏ ngoặc, xương, số quả, số đi liền chữ
 const kg=s=>(String(s||'').replace(/\(.*?\)|xương[^·]*|\d+ quả/gi,'').match(/(?<![\d,])\d+(,\d+)?(?![\d,a-z])/gi)||[]).reduce((a,n)=>a+parseFloat(n.replace(',','.')),0);
 function card(x,full){const tags=(x.tag||'').split(' · ').filter(Boolean).map(t=>`<small class="${t=='Kiêng Iod'?'iod':'kid'}">${t}</small>`).join('');
-return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${full?`<small>${esc(x.meal)} · ${COLS[x.col]||''}</small>`:''}${x.meat&&full!=2?`<small>Thịt: ${esc(x.meat)}</small>`:''}${x.veg&&full!=1?`<small>Rau: ${esc(x.veg)}</small>`:''}${x.note?`<small class="bad">${esc(x.note)}</small>`:''}</button>`}
+return `<button class="d" data-id="${esc(x.id)}">${esc(x.name)}${tags}${x.meat&&full!=2?`<small>Thịt: ${esc(x.meat)}</small>`:''}${x.veg&&full!=1?`<small>Rau: ${esc(x.veg)}</small>`:''}${x.note?`<small class="bad">${esc(x.note)}</small>`:''}</button>`}
 function draw(){
 $('#tabs').innerHTML=TABS.map((t,i)=>`<button data-tab="${i}" class="${i==tab?'on':''}">${t}</button>`).join('');
-const all=items();let h='';
-if(!all.length)h='<p>Ngày này chưa có thực đơn. Bấm “Nhập file” hoặc “+ Món”.</p>';
-else if(tab==0){h='<div class="g h">'+COLS.map(c=>`<span>${c}</span>`).join('')+'</div>';
-for(const m of MEALS){const a=all.filter(x=>x.meal==m);if(a.length)h+=`<h3>${m}</h3><div class="g">`+COLS.map((c,i)=>'<div>'+a.filter(x=>x.col==i).map(x=>card(x)).join('')+'</div>').join('')+'</div>'}
-const log=db.log.filter(l=>l.d==day.value).slice(-8).reverse();
+const all=items(),k=tab==1?'meat':'veg',list=tab?all.filter(x=>x[k]||(tab==1?MEAT:VEG).test(x.name)):all;let h='';
+if(!all.length)h='<p>Ngày này chưa có thực đơn. Bấm “Nhập ảnh”, “Nhập file” hoặc “+ Món”.</p>';
+else{if(tab)h=`<h3>Tổng ${TABS[tab].toLowerCase()} đã nhập: ${+list.reduce((s,x)=>s+kg(x[k]),0).toFixed(1)} kg</h3>`;
+h+='<div class="g h">'+COLS.map(c=>`<span>${c}</span>`).join('')+'</div>';
+for(const m of MEALS){const a=list.filter(x=>x.meal==m);if(a.length)h+=`<h3>${m}</h3><div class="g">`+COLS.map((c,i)=>'<div>'+a.filter(x=>x.col==i).map(x=>card(x,tab)).join('')+'</div>').join('')+'</div>'}
+const log=tab?[]:db.log.filter(l=>l.d==day.value).slice(-8).reverse();
 if(log.length)h+='<h3>Thay đổi gần đây</h3>'+log.map(l=>`<small>${esc(l.t)} · ${esc(l.s)}</small>`).join('')}
-else{const k=tab==1?'meat':'veg',re=tab==1?MEAT:VEG,a=all.filter(x=>x[k]||re.test(x.name));
-h=`<h3>Tổng ${TABS[tab].toLowerCase()} đã nhập: ${+a.reduce((s,x)=>s+kg(x[k]),0).toFixed(1)} kg</h3>`;
-for(const m of MEALS){const b=a.filter(x=>x.meal==m);if(b.length)h+=`<h3>${m}</h3><div class="l">`+b.map(x=>card(x,tab)).join('')+'</div>'}}
 $('#view').innerHTML=h}
 function save(s){db.log.push({d:day.value,t:new Date().toLocaleString('vi-VN'),s});db.log=db.log.slice(-300);
 try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Không lưu được, hãy xuất file để giữ dữ liệu.')}draw()}
