@@ -39,7 +39,7 @@ dialog input,dialog textarea,dialog select{width:100%}
 <input name="note" placeholder="Ghi chú">
 <button value="save">Lưu</button><button value="del">Xoá món</button><button value="no">Huỷ</button>
 </form></dialog>
-<script src="tesseract.min.js"></script><script src="ocr.js"></script>
+<script src="tesseract.min.js"></script><script src="vocab.js"></script><script src="ocr.js"></script>
 <script>
 const $=s=>document.querySelector(s),MEALS=['Sáng','Trưa','Bữa phụ 15h','Tối','Khác'],COLS=['Nhân viên','Bệnh nhân','Riêng BN'],TABS=['Thực đơn tổng','Thịt','Rau'],
 TAGS=['','Trẻ em','Kiêng Iod','Trẻ em · Kiêng Iod','Nhi','Phụ sản','Nhi · Phụ sản'],
@@ -91,13 +91,15 @@ Object.assign(db.days,j.days);day.value=ds.includes(day.value)?day.value:ds.sort
 $('#exp').onclick=async()=>{const file=new File([JSON.stringify(db)],'thucdon_'+iso(new Date())+'.json',{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()};
+const dist=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const c=[i];for(let j=1;j<=b.length;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!=b[j-1]));p=c}return p[b.length]};
 $('#img').onchange=async e=>{const files=[...e.target.files],st=$('#st');e.target.value='';
 for(const [n,file] of files.entries())try{st.textContent='Đang chuẩn bị đọc ảnh…';
 const r=await readMenu(file,p=>st.textContent=`Đang đọc ảnh ${n+1}/${files.length}: ${p}%`),mine=x=>r.patient?x.col>0:x.col==0,key=x=>x.meal+'|'+x.col+'|'+x.name.toLowerCase();
 for(const [d,list] of Object.entries(r.days)){const old=db.days[d]||[],map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
 const bare=s=>s.normalize('NFD').replace(/\p{M}|[^a-zA-ZđĐ ]/gu,'').toLowerCase().trim(),
-canon=new Map(['Cơm trắng','Ổi','Chuối'].concat(Object.values(db.days).flat().map(x=>x.name)).map(n=>[bare(n),n]));
-list.forEach(x=>x.name=canon.get(bare(x.name))||x.name);
+words=VOCAB.concat(Object.values(db.days).flat().map(x=>x.name)).map(n=>[bare(n),n]),
+fix=n=>{const q=bare(n);let best=words.find(w=>w[0]==q),low=Math.floor(q.length*.18)+1;if(!best)for(const w of words){const v=dist(q,w[0]);if(v<low){low=v;best=w}}return best?best[1]:n};
+list.forEach(x=>x.name=fix(x.name));
 const fresh=list.map((x,i)=>{const o=map.get(key(x));if(o)used.add(o);return{...x,id:d+(r.patient?'-b':'-n')+i+'-'+Date.now(),meat:o?.meat||'',veg:o?.veg||'',note:o?.note||''}});
 const left=old.filter(x=>mine(x)&&(x.meat||x.veg)&&!used.has(x)).map(x=>({...x,note:'Không thấy trong ảnh mới, kiểm tra lại'}));
 db.days[d]=old.filter(x=>!mine(x)).concat(fresh,left)}

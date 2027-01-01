@@ -34,7 +34,7 @@ async function readMenu(file,progress){
     q.drawImage(cv,x0,y0,x1-x0,y1-y0,10,10,(x1-x0)*k,(y1-y0)*k);
     // đưa nền màu về trắng để chữ trên ô xanh, cam không bị mất
     const im=q.getImageData(10,10,c.width-20,c.height-20),d=im.data,lum=[];
-    for(let i=0;i<d.length;i+=4)lum.push((d[i]*3+d[i+1]*6+d[i+2])/10);
+    for(let i=0;i<d.length;i+=4)lum.push(d[i+1]);
     const bg=[...lum].sort((m,n)=>m-n)[lum.length>>1]*.95;
     lum.forEach((v,i)=>d[4*i]=d[4*i+1]=d[4*i+2]=Math.min(255,v*255/bg));
     q.putImageData(im,10,10);
@@ -58,7 +58,7 @@ async function readMenu(file,progress){
     const [y0,y1]=first[r];
     if(frac(b[1][0],y0+2,b[1][1],y1-2)>.5)continue;
     const t=await read(label[0],y0,cols[6][1],y1);
-    const m=/sáng/i.test(t)?'Sáng':/trưa/i.test(t)?'Trưa':/phụ/i.test(t)?'Bữa phụ 15h':/tối/i.test(t)?'Tối':null;
+    const k=t.normalize('NFD').replace(/\p{M}|\s/gu,'').toLowerCase().match(/menu(sang|trua|toi|buaphu)/),m=k&&{sang:'Sáng',trua:'Trưa',toi:'Tối',buaphu:'Bữa phụ 15h'}[k[1]];
     if(m)meal=m;else if(!patient&&t.replace(/[^\p{L}]/gu,'').length<4)meal=meal=='Sáng'?'Trưa':'Tối';
     bands.push({y0,y1,meal});
   }
@@ -76,10 +76,10 @@ async function readMenu(file,progress){
       if(y<first[start][1]||bands.some(x=>y>=x.y0&&y<x.y1))continue;
       const passed=bands.filter(x=>x.y1<=y),m=passed.length?passed[passed.length-1].meal:'Sáng';
       const text=await read(cols[i][0],y0,cols[i][1],y1);if(!text)continue;
-      const tag=await rowTag(y),found=[];
+      const tag=(await rowTag(y))||(patient&&m=='Bữa phụ 15h'?'Nhi':''),found=[];
       for(let l of text.split('\n')){
         l=l.replace(/^[^\p{L}\d]+|[^\p{L}\d)]+$/gu,'');if(l.length<2)continue;
-        const sub=l.match(/^(Ki[eêếề]\S*ng\s*\S*|Tr\S\s*em)\s*[:;.\-]?\s*(.*)$/i),last=found[found.length-1];
+        const sub=l.match(/^(Ki\S{2,4}\s*\S*|Tr\S\s*em)\s*[:;.\-]?\s*(.*)$/i),last=found[found.length-1];
         if(sub&&!tag)found.push({name:sub[2],tag:/^k/i.test(sub[1])?'Kiêng Iod':'Trẻ em'});
         else if(last&&/^\p{Ll}/u.test(l))last.name=(last.name+' '+l).trim();
         else found.push({name:l,tag});
