@@ -29,10 +29,13 @@ function readTxt(text){
   const d2=h&&h[3]?mkDate(h[3],h[4]||h[2]):next.toISOString().slice(0,10),field=/dinh luong rau/.test(head)?'veg':'meat';
   let date=d1,meal='Sáng',col=0,tag='',count=0,hadEvening=false;const touched=new Set(),seen=new Set();let last;
   for(let line of lines.slice(h?1:0)){
-    let k=norm(line),m=k.match(/^(sang|trua|chieu|toi)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2})\s*)?(nhan vien|benh nhan|nv|bn)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2}))?$/);
-    if(m){
+    let k=norm(line);
+    // bắt các dòng tiêu đề buổi/ngày/nhóm người ăn (kể cả ghép nhiều cụm như "Sáng 4/1 nhân viên · 4/1 bệnh nhân")
+    if(/^(sang|trua|chieu|toi)\b/.test(k)&&!/\d\s*(kg|g|qua|cai|goi|hop|chai|lon|lit|ml)\b/.test(k)){
+      const m=k.match(/^(sang|trua|chieu|toi)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2})\s*)?(nhan vien|benh nhan|nv|bn)?\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2}))?/);
       meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];
-      col=m[4][0]=='n'?0:1;tag='';
+      if(m[4])col=m[4][0]=='n'?0:1;
+      tag='';
       const dd=m[2]||m[5],mm=m[3]||m[6];
       if(meal=='Tối'||meal=='Trưa')hadEvening=true;
       if(dd)date=mkDate(dd,mm);
@@ -41,7 +44,7 @@ function readTxt(text){
       if(meal=='Sáng')seen.add(col);
       continue;
     }
-    m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
+    let m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
     if(m){meal='Bữa phụ 15h';col=2;tag=m[1]=='nhi'?'Nhi':'Phụ sản';date=d1;line=line.split(/\s+/).slice(2).join(' ')}
     else if(/^(mon ngon|thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
