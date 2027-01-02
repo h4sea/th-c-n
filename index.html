@@ -32,6 +32,7 @@ dialog{width:94%;max-width:460px;border:0;border-radius:14px;background:var(--bg
 dialog>form{display:grid;gap:8px}
 dialog input,dialog textarea,dialog select{width:100%}
 </style></head><body>
+<small id="off" role="status"></small>
 <header><button id="prev" aria-label="Ngày trước">‹</button><input type="date" id="day"><button id="next" aria-label="Ngày sau">›</button></header>
 <nav id="tabs"></nav><p id="st" role="status"></p><main id="view"></main>
 <footer><button id="add">+ Món</button><label class="b">Nhập file<input type="file" id="imp" accept=".json,.txt,.xlsx,.xls,image/*" multiple hidden></label><button id="exp">Xuất file</button></footer>
@@ -118,5 +119,11 @@ $('#exp').onclick=async()=>{const file=new File([JSON.stringify(db)],'thucdon_'+
 if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()};
 draw();
-if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js');
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// báo rõ đã lưu đủ file để chạy offline hay chưa
+async function offline(left){const el=$('#off'),miss=[];
+try{for(const f of ['index.html','manifest.webmanifest','icon.png','ocr.js','vocab.js','imp.js','xlsx.mini.min.js','tesseract.min.js','worker.min.js','tesseract-core-simd-lstm.wasm.js','vie.traineddata.gz'])if(!await caches.match(new URL(f,location.href),{ignoreSearch:true}))miss.push(f)}catch(e){return}
+el.textContent=miss.length?(left?'Đang lưu để dùng offline… còn '+miss.length+' file':'Chưa sẵn sàng offline, thiếu: '+miss.join(', ')):'✓ Sẵn sàng dùng offline';
+el.className=miss.length&&!left?'bad':'';if(miss.length&&left)setTimeout(()=>offline(left-1),3000)}
+offline(20);
 </script><script src="imp.js"></script></body></html>
