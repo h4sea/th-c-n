@@ -14,7 +14,7 @@ function fixName(x,d){
 // thay thực đơn, giữ lại định lượng đã có của món cùng tên
 function apply(days){
   for(const [d,list] of Object.entries(days)){
-    const old=db.days[d]||[],groups=new Set(list.map(x=>x.col>0)),mine=x=>groups.has(x.col>0),key=x=>x.meal+'|'+x.col+'|'+norm(x.name),map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
+    const old=db.days[d]||[],groups=new Set(list.map(x=>x.col>0)),mine=x=>x.meal!='Món ngon'&&x.meal!='Khác'&&groups.has(x.col>0),key=x=>x.meal+'|'+x.col+'|'+norm(x.name),map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
     for(const x of list){const o=map.get(key(x));if(o){used.add(o);x.meat=x.meat||o.meat;x.veg=o.veg;x.done=o.done;x.note=x.note||o.note}}
     const left=old.filter(x=>mine(x)&&(x.meat||x.veg)&&!used.has(x)).map(x=>({...x,note:'Không thấy trong file mới, kiểm tra lại'}));
     db.days[d]=old.filter(x=>!mine(x)).concat(list,left);
@@ -27,39 +27,27 @@ function readTxt(text){
   const h=head.match(/ngay\s*(\d{1,2})(?:\/(\d{1,2}))?(?:.*?\bs(?:ang)?\s*(?:ngay\s*)?(\d{1,2})(?:\/(\d{1,2}))?)?/);
   const d1=h?mkDate(h[1],h[2]):day.value,next=new Date(d1+'T12:00Z');next.setUTCDate(next.getUTCDate()+1);
   const d2=h&&h[3]?mkDate(h[3],h[4]||h[2]):next.toISOString().slice(0,10),field=/dinh luong rau/.test(head)?'veg':'meat';
-  let date=d1,meal='Sáng',col=0,tag='',count=0,hadEvening=false;const touched=new Set(),seen=new Set();let last;
+  let date=d1,meal='Sáng',col=0,tag='',count=0;const touched=new Set(),seen=new Set();let last;
   for(let line of lines.slice(h?1:0)){
-    let k=norm(line);
-    // bắt các dòng tiêu đề buổi/ngày/nhóm người ăn
-    if(/^(sang|trua|chieu|toi)\b/.test(k)&&!/\d\s*(kg|g|qua|cai|goi|hop|chai|lon|lit|ml)\b/.test(k)){
-      const m=k.match(/^(sang|trua|chieu|toi)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2})\s*)?(nhan vien|benh nhan|nv|bn)?\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2}))?/);
-      meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];
-      if(m[4])col=m[4][0]=='n'?0:1;
-      tag='';
-      const dd=m[2]||m[5],mm=m[3]||m[6];
-      if(meal=='Tối'||meal=='Trưa')hadEvening=true;
-      if(dd)date=mkDate(dd,mm);
-      else if(meal=='Sáng'&&(seen.has(col)||hadEvening))date=d2;
-      else date=d1;
-      if(meal=='Sáng')seen.add(col);
-      continue;
-    }
-    let m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
+    let k=norm(line).replace(/[:\s]+$/,''),m=k.match(/^(sang|trua|chieu|toi)\s*(nhan vien|benh nhan|nv|bn)\s*(?:(\d{1,2})\/(\d{1,2}))?$/);
+    if(m){meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];col=m[2][0]=='n'?0:1;tag='';date=m[3]?mkDate(m[3],m[4]):meal=='Sáng'&&seen.has(col)?d2:d1;if(meal=='Sáng')seen.add(col);continue}
+    m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
     if(m){meal='Bữa phụ 15h';col=2;tag=m[1]=='nhi'?'Nhi':'Phụ sản';date=d1;line=line.split(/\s+/).slice(2).join(' ')}
-    else if(/^mon ngon/.test(k)){meal='Món ngon';col=0;tag='';date=d1}
+    else if(/^mon ngon/.test(k)){meal='Món ngon';col=0;tag='';date=d1;line=line.normalize('NFC').replace(/^món ngon\s*[:\-]?\s*/i,'')}
     else if(/^(thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
-    const name=(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
+    const cm=line.match(/^([^:\d]{2,40}):\s*(.*)$/),name=cm?cm[1].trim():(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
     const list=db.days[date]=db.days[date]||[],iod=/kieng iod/.test(k),kid=/tre em/.test(k),words=k.split(/\s+/),nw=norm(name).split(/\s+/);
     let best,score=0,skip=0;
     for(const x of list){
       if(x.meal!=meal||(col==0)!=(x.col==0))continue;
       const t=x.tag||'';if(iod?!/Iod/.test(t):kid?!/Trẻ/.test(t):tag?!t.includes(tag):/Iod|Trẻ/.test(t))continue;
+      if(cm&&alike(x.name,name,meal)){best=x;score=999;continue}
       const w=norm(x.name).split(/\s+/),full=w.every((v,i)=>words[i]==v),s=full?100+w.length:w[0]==nw[0]?w.filter(v=>nw.includes(v)).length/w.length:0;
       if(s>score&&s>=.6){score=s;best=x;let i=0;while(i<words.length&&w.includes(words[i]))i++;skip=full?w.length:i}
     }
-    let qty=(skip?line.split(/\s+/).slice(skip).join(' '):line.slice(name.length)||line).replace(/(\d)\s*kg/gi,'$1 kg').replace(/trẻ em|kiêng iod/gi,'').trim();
+    let qty=(cm?cm[2]:skip?line.split(/\s+/).slice(skip).join(' '):line.slice(name.length)||line).replace(/(\d)\s*kg/gi,'$1 kg').replace(/trẻ em|kiêng iod/gi,'').trim();
     if(!best){
       let m2=meal,nm=name.replace(/^./,c=>c.toUpperCase()),to=list;
       if(meal=='Sáng'){
@@ -68,7 +56,7 @@ function readTxt(text){
         // dòng nguyên liệu không phải món sáng: xếp vào Đặt về trước
         else if(!/^(pho|bun|my|mi|xoi|banh)(?![a-z])/.test(k)){m2='Khác';to=db.days[d1]=db.days[d1]||[]}
       }
-      if(!best){best=item(m2,m2=='Khác'||m2=='Món ngon'?0:kid||iod?2:col,nm,tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));to.push(best)}
+      if(!best){best=item(m2,m2=='Khác'?0:kid||iod?2:col,nm,tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));if(m2=='Món ngon'||m2=='Khác')best.ok=1;to.push(best)}
     }
     last=best;
     best[field]=touched.has(best)?best[field]+' · '+qty:qty;touched.add(best);count++;
@@ -158,7 +146,7 @@ $('#imp').onchange=async e=>{
     else{const r=await readMenu(f,p=>st.textContent=`Đang đọc ảnh ${f.name}: ${p}%`);
       for(const [d,list] of Object.entries(r.days))r.days[d]=list.map(x=>Object.assign(item(x.meal,x.col,'',x.tag),{name:fixName(x,d)}));
       apply(r.days);done.push(f.name+': ảnh thực đơn '+(r.patient?'bệnh nhân':'nhân viên'))}
-    save('Nhập '+f.name);
+    tidy();save('Nhập '+f.name);
   }catch(x){done.push(`Không đọc được ${f.name}: ${x.message||x}`)}
   st.textContent=done.join('. ')+'. Hãy soát lại.';
 };
