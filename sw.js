@@ -1,4 +1,4 @@
-const C='td-v19',F=['./','index.html','manifest.webmanifest','icon.png','ocr.js','vocab.js','imp.js','xlsx.mini.min.js','tesseract.min.js','worker.min.js','tesseract-core-simd-lstm.wasm.js','vie.traineddata.gz'];
+const C='td-v20',F=['./','index.html','manifest.webmanifest','icon.png','ocr.js','vocab.js','imp.js','xlsx.mini.min.js','tesseract.min.js','worker.min.js','tesseract-core-simd-lstm.wasm.js','vie.traineddata.gz'];
 // tải từng file: thiếu một file thì các file còn lại vẫn dùng offline được
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>Promise.allSettled(F.map(u=>c.add(new Request(u,{cache:'reload'}))))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{
