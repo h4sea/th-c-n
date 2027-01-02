@@ -36,7 +36,7 @@ function readTxt(text){
     else if(/^(mon ngon|thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
-    const name=(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
+    const name=(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
     const list=db.days[date]=db.days[date]||[],iod=/kieng iod/.test(k),kid=/tre em/.test(k),words=k.split(/\s+/),nw=norm(name).split(/\s+/);
     let best,score=0,skip=0;
     for(const x of list){
@@ -62,8 +62,33 @@ function readTxt(text){
   if(!count)throw new Error('Không thấy dòng định lượng nào.');
   day.value=d1;return count;
 }
-function readXlsx(buf){
-  const wb=XLSX.read(buf),days={};
+// file "Đơn hàng": đọc từng khối Tên hàng / ĐVT / Số lượng
+function readOrder(wb,file){
+  const out={};let count=0;
+  for(const sn of wb.SheetNames){
+    if(/bao gia/.test(norm(sn)))continue;
+    const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:''});
+    const dm=(sn+' '+file).match(/(\d{1,2})[.\-_\/](\d{1,2})[.\-_\/](20\d\d)/),d=dm?`${dm[3]}-${dm[2].padStart(2,'0')}-${dm[1].padStart(2,'0')}`:day.value;
+    rows.forEach((row,r)=>row.forEach((cell,j)=>{
+      if(!/^ten (mat )?(hang|nguyen lieu|thuc pham)/.test(norm(cell)))return;
+      const col=re=>row.findIndex((v,k)=>k>j&&re.test(norm(v))),q=col(/^(so luong|sl)/),u=col(/^(dvt|don vi)/);
+      if(q<0)return;
+      let block='';for(let y=r-1;y>=Math.max(0,r-4)&&!block;y--)block=String(rows[y].slice(Math.max(0,j-3),j+5).find(v=>/^(an|don)\s/.test(norm(v)))||'').trim();
+      for(let y=r+1;y<rows.length;y++){
+        const name=String(rows[y][j]).trim(),qty=+rows[y][q];
+        if(/^ten (mat )?(hang|nguyen)/.test(norm(name)))break;
+        if(!name||!(qty>0))continue;
+        const n=name.normalize('NFC').toLowerCase();
+        const kind=/(^|\s)(thịt|sấn|nạc|chân giò|gà|bò|bê|sườn|cá|tôm|mực|cua|ngao|trứng|giò|chả|xương|lợn|ngan|vịt|ức|má đùi|ba chỉ|lạp xưởng|nạm)(\s|$)/.test(n)?'m':/(^|\s)(rau|cải|cà|bí|su|giá|đỗ|đậu|khoai|củ|hành|tỏi|gừng|ớt|chanh|mùi|dưa|chuối|long|ổi|lê|táo|ngô|nấm|măng|mướp|tía|răm|lá|sả|riềng|giềng|dứa|cam|dừa|nghệ|cần|sen)(\s|$)/.test(n)?'v':'o';
+        (out[d]=out[d]||[]).push({id:'o'+(++count)+Date.now(),block:block||sn,name,qty,unit:u<0?'':String(rows[y][u]),k:kind});
+      }
+    }));
+  }
+  if(!count)return 0;
+  db.orders=Object.assign(db.orders||{},out);day.value=Object.keys(out)[0];return count;
+}
+function readXlsx(wb){
+  const days={};
   const toDate=v=>{if(typeof v=='number')return v>45000&&v<60000?new Date((v-25569)*864e5).toISOString().slice(0,10):null;const m=String(v).match(/(\d{1,2})\/(\d{1,2})\/(20\d\d)/);return m?`${m[3]}-${m[2].padStart(2,'0')}-${m[1].padStart(2,'0')}`:null};
   const add=(d,x)=>(days[d]=days[d]||[]).push(x);
   for(const sn of wb.SheetNames){
@@ -112,9 +137,10 @@ $('#imp').onchange=async e=>{
     const n=f.name.toLowerCase();st.textContent='Đang đọc '+f.name+'…';
     if(n.endsWith('.json')){const j=JSON.parse(await f.text()),ds=Object.keys(j.days);
       if(ds.some(d=>db.days[d])&&!confirm('Ghi đè các ngày trùng?'))continue;
-      Object.assign(db.days,j.days);if(!ds.includes(day.value))day.value=ds.sort().pop();done.push(f.name+': '+ds.length+' ngày')}
+      Object.assign(db.days,j.days);db.orders=Object.assign(db.orders||{},j.orders);if(!ds.includes(day.value))day.value=ds.sort().pop();done.push(f.name+': '+ds.length+' ngày')}
     else if(n.endsWith('.txt'))done.push(f.name+': '+readTxt(await f.text())+' dòng định lượng');
-    else if(/\.xlsx?$/.test(n)){const days=readXlsx(await f.arrayBuffer());apply(days);done.push(f.name+': '+Object.keys(days).length+' ngày')}
+    else if(/\.xlsx?$/.test(n)){const wb=XLSX.read(await f.arrayBuffer()),o=readOrder(wb,f.name);
+      if(o)done.push(f.name+': '+o+' dòng đơn hàng, xem ở tab Thịt và Rau');else{const days=readXlsx(wb);apply(days);done.push(f.name+': '+Object.keys(days).length+' ngày')}}
     else{const r=await readMenu(f,p=>st.textContent=`Đang đọc ảnh ${f.name}: ${p}%`);
       for(const [d,list] of Object.entries(r.days))r.days[d]=list.map(x=>Object.assign(item(x.meal,x.col,'',x.tag),{name:fixName(x,d)}));
       apply(r.days);done.push(f.name+': ảnh thực đơn '+(r.patient?'bệnh nhân':'nhân viên'))}
