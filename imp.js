@@ -27,10 +27,20 @@ function readTxt(text){
   const h=head.match(/ngay\s*(\d{1,2})(?:\/(\d{1,2}))?(?:.*?\bs(?:ang)?\s*(?:ngay\s*)?(\d{1,2})(?:\/(\d{1,2}))?)?/);
   const d1=h?mkDate(h[1],h[2]):day.value,next=new Date(d1+'T12:00Z');next.setUTCDate(next.getUTCDate()+1);
   const d2=h&&h[3]?mkDate(h[3],h[4]||h[2]):next.toISOString().slice(0,10),field=/dinh luong rau/.test(head)?'veg':'meat';
-  let date=d1,meal='Sáng',col=0,tag='',count=0;const touched=new Set(),seen=new Set();let last;
+  let date=d1,meal='Sáng',col=0,tag='',count=0,hadEvening=false;const touched=new Set(),seen=new Set();let last;
   for(let line of lines.slice(h?1:0)){
     let k=norm(line),m=k.match(/^(sang|trua|chieu|toi)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2})\s*)?(nhan vien|benh nhan|nv|bn)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2}))?$/);
-    if(m){meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];col=m[4][0]=='n'?0:1;tag='';const dd=m[2]||m[5],mm=m[3]||m[6];date=dd?mkDate(dd,mm):meal=='Sáng'&&seen.has(col)?d2:d1;if(meal=='Sáng')seen.add(col);continue}
+    if(m){
+      meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];
+      col=m[4][0]=='n'?0:1;tag='';
+      const dd=m[2]||m[5],mm=m[3]||m[6];
+      if(meal=='Tối'||meal=='Trưa')hadEvening=true;
+      if(dd)date=mkDate(dd,mm);
+      else if(meal=='Sáng'&&(seen.has(col)||hadEvening))date=d2;
+      else date=d1;
+      if(meal=='Sáng')seen.add(col);
+      continue;
+    }
     m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
     if(m){meal='Bữa phụ 15h';col=2;tag=m[1]=='nhi'?'Nhi':'Phụ sản';date=d1;line=line.split(/\s+/).slice(2).join(' ')}
     else if(/^(mon ngon|thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
