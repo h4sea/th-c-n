@@ -51,6 +51,11 @@ VEG=/rau|cải|canh|giá|bí|su su|bắp|muống|mướp|củ|dưa|ngồng|đậ
 KEY='thucdon-v1';
 let db={days:{},log:[]},tab=0,edit=null;
 try{db=JSON.parse(localStorage.getItem(KEY))||db}catch(e){}
+// dọn một lần các ô tạo nhầm trong bữa sáng; số kg thịt cháo được chuyển sang món cháo
+if(!db.fix1){for(const d in db.days){const a=db.days[d],chao=a.find(x=>x.meal=='Sáng'&&/^cháo/i.test(x.name));
+db.days[d]=a.filter(x=>{const n=x.name.normalize('NFC');if(x.meal!='Sáng'||!/^(cá trắm|(thịt )?ba chỉ|thịt? cháo)/i.test(n))return true;
+if(!/cháo/i.test(n))return false;if(!chao){x.name='Cháo thịt băm';return true}chao.meat=chao.meat||x.meat;return false})}
+db.fix1=1;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const items=()=>db.days[day.value]||[];
 const day=$('#day'),dlg=$('#dlg'),f=dlg.querySelector('form').elements;

@@ -27,7 +27,7 @@ function readTxt(text){
   const h=head.match(/ngay\s*(\d{1,2})(?:\/(\d{1,2}))?(?:.*?\bs(?:ang)?\s*(?:ngay\s*)?(\d{1,2})(?:\/(\d{1,2}))?)?/);
   const d1=h?mkDate(h[1],h[2]):day.value,next=new Date(d1+'T12:00Z');next.setUTCDate(next.getUTCDate()+1);
   const d2=h&&h[3]?mkDate(h[3],h[4]||h[2]):next.toISOString().slice(0,10),field=/dinh luong rau/.test(head)?'veg':'meat';
-  let date=d1,meal='Sáng',col=0,tag='',count=0;const touched=new Set(),seen=new Set();
+  let date=d1,meal='Sáng',col=0,tag='',count=0;const touched=new Set(),seen=new Set();let last;
   for(let line of lines.slice(h?1:0)){
     let k=norm(line),m=k.match(/^(sang|trua|chieu|toi)\s*(nhan vien|benh nhan|nv|bn)\s*(?:(\d{1,2})\/(\d{1,2}))?$/);
     if(m){meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];col=m[2][0]=='n'?0:1;tag='';date=m[3]?mkDate(m[3],m[4]):meal=='Sáng'&&seen.has(col)?d2:d1;if(meal=='Sáng')seen.add(col);continue}
@@ -45,8 +45,18 @@ function readTxt(text){
       const w=norm(x.name).split(/\s+/),full=w.every((v,i)=>words[i]==v),s=full?100+w.length:w[0]==nw[0]?w.filter(v=>nw.includes(v)).length/w.length:0;
       if(s>score&&s>=.6){score=s;best=x;let i=0;while(i<words.length&&w.includes(words[i]))i++;skip=full?w.length:i}
     }
-    const qty=(skip?line.split(/\s+/).slice(skip).join(' '):line.slice(name.length)||line).replace(/(\d)\s*kg/gi,'$1 kg').replace(/trẻ em|kiêng iod/gi,'').trim();
-    if(!best){best=item(meal,kid||iod?2:col,name.replace(/^./,c=>c.toUpperCase()),tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));list.push(best)}
+    let qty=(skip?line.split(/\s+/).slice(skip).join(' '):line.slice(name.length)||line).replace(/(\d)\s*kg/gi,'$1 kg').replace(/trẻ em|kiêng iod/gi,'').trim();
+    if(!best){
+      let m2=meal,nm=name.replace(/^./,c=>c.toUpperCase()),to=list;
+      if(meal=='Sáng'){
+        if(/chao/.test(k)){best=list.find(x=>x.meal=='Sáng'&&/^cháo/i.test(x.name));nm='Cháo thịt băm'}
+        else if(/^xuong/.test(k)&&last&&last.meal=='Sáng'){best=last;qty=line}
+        // dòng nguyên liệu không phải món sáng: xếp vào Đặt về trước
+        else if(!/^(pho|bun|my|mi|xoi|banh)(?![a-z])/.test(k)){m2='Khác';to=db.days[d1]=db.days[d1]||[]}
+      }
+      if(!best){best=item(m2,m2=='Khác'?0:kid||iod?2:col,nm,tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));to.push(best)}
+    }
+    last=best;
     best[field]=touched.has(best)?best[field]+' · '+qty:qty;touched.add(best);count++;
   }
   if(!count)throw new Error('Không thấy dòng định lượng nào.');
