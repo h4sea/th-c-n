@@ -30,7 +30,7 @@ function readTxt(text){
   let date=d1,meal='Sáng',col=0,tag='',count=0,hadEvening=false;const touched=new Set(),seen=new Set();let last;
   for(let line of lines.slice(h?1:0)){
     let k=norm(line);
-    // bắt các dòng tiêu đề buổi/ngày/nhóm người ăn (kể cả ghép nhiều cụm như "Sáng 4/1 nhân viên · 4/1 bệnh nhân")
+    // bắt các dòng tiêu đề buổi/ngày/nhóm người ăn
     if(/^(sang|trua|chieu|toi)\b/.test(k)&&!/\d\s*(kg|g|qua|cai|goi|hop|chai|lon|lit|ml)\b/.test(k)){
       const m=k.match(/^(sang|trua|chieu|toi)\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2})\s*)?(nhan vien|benh nhan|nv|bn)?\s*(?:(?:ngay\s*)?(\d{1,2})\/(\d{1,2}))?/);
       meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];
@@ -46,7 +46,8 @@ function readTxt(text){
     }
     let m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
     if(m){meal='Bữa phụ 15h';col=2;tag=m[1]=='nhi'?'Nhi':'Phụ sản';date=d1;line=line.split(/\s+/).slice(2).join(' ')}
-    else if(/^(mon ngon|thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
+    else if(/^mon ngon/.test(k)){meal='Món ngon';col=0;tag='';date=d1}
+    else if(/^(thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
     const name=(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
@@ -67,7 +68,7 @@ function readTxt(text){
         // dòng nguyên liệu không phải món sáng: xếp vào Đặt về trước
         else if(!/^(pho|bun|my|mi|xoi|banh)(?![a-z])/.test(k)){m2='Khác';to=db.days[d1]=db.days[d1]||[]}
       }
-      if(!best){best=item(m2,m2=='Khác'?0:kid||iod?2:col,nm,tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));to.push(best)}
+      if(!best){best=item(m2,m2=='Khác'||m2=='Món ngon'?0:kid||iod?2:col,nm,tag||(kid?'Trẻ em':iod?'Kiêng Iod':''));to.push(best)}
     }
     last=best;
     best[field]=touched.has(best)?best[field]+' · '+qty:qty;touched.add(best);count++;
@@ -132,7 +133,7 @@ function readXlsx(wb){
         const a=String(r[0]);
         if(/thực đơn/i.test(a)&&toDate(a)){d=toDate(a);meal='Sáng';continue}
         if(!d||a=='Nhân viên')continue;
-        if(!r[1]&&!r[2]&&/^(Sáng|Trưa|Bữa phụ 15h|Tối|Khác.*)$/.test(a)){meal=a.startsWith('Khác')?'Khác':a;continue}
+        if(!r[1]&&!r[2]&&/^(Sáng|Trưa|Bữa phụ 15h|Tối|Món ngon|Khác.*)$/.test(a)){meal=a.startsWith('Khác')?'Khác':a;continue}
         for(let i=0;i<3;i++){
           if(!r[i])continue;
           const [n,...q]=String(r[i]).split('\n'),parts=q.join(' · ').split(' · ').filter(p=>p&&!tagsOf(p.split(':')[0])||/\d/.test(p));

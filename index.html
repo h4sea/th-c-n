@@ -48,7 +48,7 @@ dialog input,dialog textarea,dialog select{width:100%}
 </form></dialog>
 <script src="tesseract.min.js"></script><script src="vocab.js"></script><script src="ocr.js"></script><script src="xlsx.mini.min.js"></script>
 <script>
-const $=s=>document.querySelector(s),MEALS=['Sáng','Trưa','Bữa phụ 15h','Tối','Khác'],COLS=['Nhân viên','Bệnh nhân','Riêng BN'],TABS=['Thực đơn tổng','Thịt','Rau'],
+const $=s=>document.querySelector(s),MEALS=['Sáng','Trưa','Bữa phụ 15h','Tối','Món ngon','Khác'],COLS=['Nhân viên','Bệnh nhân','Riêng BN'],TABS=['Thực đơn tổng','Thịt','Rau'],
 TAGS=['','Trẻ em','Kiêng Iod','Trẻ em · Kiêng Iod','Nhi','Phụ sản','Nhi · Phụ sản'],
 MEAT=/thịt|gà|bò|sườn|cá|tôm|chả|ngan|cua|trứng|giò|mực|heo|lợn|bê hầm|xương|mọc|riêu/i,
 VEG=/rau|cải|canh|giá|bí|su su|bắp|muống|mướp|củ|dưa|ngồng|đậu|đỗ|khoai|ngô|măng|nấm|hoa lơ|cà /i,
@@ -62,6 +62,8 @@ if(!/cháo/i.test(n))return false;if(!chao){x.name='Cháo thịt băm';return tr
 db.fix1=1;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 // dọn triệt để các món bị nhập nhầm do lỗi parser cũ ở bữa tối và thẻ tiêu đề buổi
 if(!db.fix3){for(const d in db.days){db.days[d]=db.days[d].filter(x=>{const n=x.name.normalize('NFC').trim();if(/^(Sáng|Trưa|Chiều|Tối)$/i.test(n))return false;if(x.meal!='Sáng'&&/Không thấy trong file mới/i.test(x.note||'')&&/^(Bún riêu cua|Phở bò|Phở gà|Bún bò|Bún cá|Miến|Xôi|Cháo|Bánh)/i.test(n))return false;return true})}db.fix3=1;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
+// chuyển các món thuộc mục Món ngon từ Đặt về trước sang mục Món ngon
+if(!db.fix4){for(const d in db.days)for(const x of db.days[d])if(x.meal=='Khác'&&/cá kho|món ngon/i.test(x.name))x.meal='Món ngon';db.fix4=1;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}
 const esc=s=>String(s||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
 const items=()=>db.days[day.value]||[];
 const day=$('#day'),dlg=$('#dlg'),f=dlg.querySelector('form').elements;
@@ -85,7 +87,8 @@ h+='<div class="g h">'+COLS.map(c=>`<span>${c}</span>`).join('')+'</div>';
 const sec=(title,a,one,keep)=>{if(!a.length&&!keep)return;h+=`<h3>${title}</h3>`+(a.length?bar(a)+(one?'<div class="l">'+a.map(x=>card(x,tab)).join('')+'</div>':'<div class="g">'+COLS.map((c,i)=>'<div>'+a.filter(x=>x.col==i).map(x=>card(x,tab)).join('')+'</div>').join('')+'</div>'):'<small>Chưa có</small>')};
 for(const m of ['Sáng','Trưa','Bữa phụ 15h','Tối'])sec(m,list.filter(x=>x.meal==m));
 sec('Sáng hôm sau · '+nextDay().split('-').reverse().slice(0,2).join('/'),morning,0,1);
-sec('Đặt về trước',list.filter(x=>x.meal=='Khác'),1,1)
+sec('Món ngon',list.filter(x=>x.meal=='Món ngon'),1,1);
+sec('Đặt về trước',list.filter(x=>x.meal=='Khác'),1,1);
 const log=tab?[]:db.log.filter(l=>l.d==day.value).slice(-8).reverse();
 if(log.length)h+='<h3>Thay đổi gần đây</h3>'+log.map(l=>`<small>${esc(l.t)} · ${esc(l.s)}</small>`).join('')}
 const ord=(db.orders||{})[day.value]||[];
@@ -107,8 +110,8 @@ if(edit){const old=[edit.meat,edit.veg].filter(Boolean).join(' / ');Object.assig
 else{names.forEach((name,i)=>a.push({id:Date.now()+'-'+i,name,...v}));db.days[d]=a;save('Thêm '+names.join(', '))}};
 document.body.onclick=e=>{const b=e.target.closest('button');if(!b)return;
 if(b.id=='rmq'||b.id=='rmd'){const d=day.value,t=d.split('-').reverse().join('/'),q=b.id=='rmq';
-if(confirm((q?`Xoá định lượng ngày ${t}? Tên món được giữ lại, mục Đặt về trước bị xoá.`:`Xoá toàn bộ thực đơn và định lượng ngày ${t}?`)+' Sáng hôm sau không bị xoá.')){
-if(q)db.days[d]=items().filter(x=>x.meal!='Khác').map(x=>({...x,meat:'',veg:'',note:''}));else delete db.days[d];if(db.orders)delete db.orders[d];
+if(confirm((q?`Xoá định lượng ngày ${t}? Tên món được giữ lại, mục Món ngon & Đặt về trước bị xoá.`:`Xoá toàn bộ thực đơn và định lượng ngày ${t}?`)+' Sáng hôm sau không bị xoá.')){
+if(q)db.days[d]=items().filter(x=>x.meal!='Khác'&&x.meal!='Món ngon').map(x=>({...x,meat:'',veg:'',note:''}));else delete db.days[d];if(db.orders)delete db.orders[d];
 save((q?'Xoá định lượng ':'Xoá thực đơn ')+t)}}
 if(b.dataset.od){const x=db.orders[day.value].find(x=>x.id==b.dataset.od);x.done=!x.done;try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}draw()}
 if(b.dataset.tab){tab=+b.dataset.tab;draw()}
