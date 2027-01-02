@@ -22,6 +22,7 @@ h3{font-size:14px;margin:14px 0 6px;color:var(--acc)}
 .d{border:1px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;overflow-wrap:anywhere}.d.ok{border-color:var(--acc)}
 .ed{display:block;width:100%;text-align:left;padding:7px;border:0;border-radius:0}
 .ck{display:block;width:100%;border:0;border-top:1px solid var(--line);border-radius:0;padding:9px 0;font-size:12px;color:var(--mut)}.d.ok .ck{background:var(--acc);color:var(--bg);font-weight:600}
+.rm{display:grid;gap:8px;margin:22px 0 8px}.rm button{color:var(--bad)}
 .pg{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:12px}.pg span{flex:1;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.pg i{display:block;height:100%;background:var(--acc)}.pg.full b{color:var(--acc)}
 .l .d{margin-bottom:4px}
 small{display:block;font-size:11px;color:var(--mut)}
@@ -82,6 +83,7 @@ sec('Sáng hôm sau · '+nextDay().split('-').reverse().slice(0,2).join('/'),mor
 sec('Đặt về trước',list.filter(x=>x.meal=='Khác'),1,1)
 const log=tab?[]:db.log.filter(l=>l.d==day.value).slice(-8).reverse();
 if(log.length)h+='<h3>Thay đổi gần đây</h3>'+log.map(l=>`<small>${esc(l.t)} · ${esc(l.s)}</small>`).join('')}
+if(all.length){const t=day.value.split('-').reverse().slice(0,2).join('/');h+=`<div class="rm"><button id="rmq">Xoá định lượng ngày ${t}</button><button id="rmd">Xoá thực đơn ngày ${t}</button></div>`}
 $('#view').innerHTML=h}
 function save(s){db.log.push({d:day.value,t:new Date().toLocaleString('vi-VN'),s});db.log=db.log.slice(-300);
 try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Không lưu được, hãy xuất file để giữ dữ liệu.')}draw()}
@@ -94,6 +96,10 @@ const v={meal:f.meal.value,col:+f.col.value,tag:f.tag.value,meat:f.meat.value,ve
 if(edit){const old=[edit.meat,edit.veg].filter(Boolean).join(' / ');Object.assign(edit,v,{name:names.join(' '),ok:1});save(`Sửa ${edit.name}: ${old||'chưa có'} → ${[v.meat,v.veg].filter(Boolean).join(' / ')||'chưa có'}`)}
 else{names.forEach((name,i)=>a.push({id:Date.now()+'-'+i,name,...v}));db.days[d]=a;save('Thêm '+names.join(', '))}};
 document.body.onclick=e=>{const b=e.target.closest('button');if(!b)return;
+if(b.id=='rmq'||b.id=='rmd'){const d=day.value,t=d.split('-').reverse().join('/'),q=b.id=='rmq';
+if(confirm((q?`Xoá định lượng ngày ${t}? Tên món được giữ lại, mục Đặt về trước bị xoá.`:`Xoá toàn bộ thực đơn và định lượng ngày ${t}?`)+' Sáng hôm sau không bị xoá.')){
+if(q)db.days[d]=items().filter(x=>x.meal!='Khác').map(x=>({...x,meat:'',veg:'',note:''}));else delete db.days[d];
+save((q?'Xoá định lượng ':'Xoá thực đơn ')+t)}}
 if(b.dataset.tab){tab=+b.dataset.tab;draw()}
 if(b.dataset.id)open(every().find(x=>x.id==b.dataset.id));
 if(b.dataset.ck){const x=every().find(x=>x.id==b.dataset.ck);x.done=x.done?'':new Date().toLocaleTimeString('vi-VN',{hour:'2-digit',minute:'2-digit'});
