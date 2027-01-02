@@ -15,7 +15,7 @@ function fixName(x,d){
 function apply(days){
   for(const [d,list] of Object.entries(days)){
     const old=db.days[d]||[],groups=new Set(list.map(x=>x.col>0)),mine=x=>groups.has(x.col>0),key=x=>x.meal+'|'+x.col+'|'+norm(x.name),map=new Map(old.filter(mine).map(x=>[key(x),x])),used=new Set();
-    for(const x of list){const o=map.get(key(x));if(o){used.add(o);x.meat=x.meat||o.meat;x.veg=o.veg;x.note=x.note||o.note}}
+    for(const x of list){const o=map.get(key(x));if(o){used.add(o);x.meat=x.meat||o.meat;x.veg=o.veg;x.done=o.done;x.note=x.note||o.note}}
     const left=old.filter(x=>mine(x)&&(x.meat||x.veg)&&!used.has(x)).map(x=>({...x,note:'Không thấy trong file mới, kiểm tra lại'}));
     db.days[d]=old.filter(x=>!mine(x)).concat(list,left);
   }
