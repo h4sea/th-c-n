@@ -9,7 +9,7 @@
 :root{color-scheme:light dark;--bg:#f4f5f1;--card:#fff;--ink:#1c2620;--mut:#667068;--line:#dde1da;--acc:#0f6b4f;--iod:#a8500c;--kid:#1d5fa8;--bad:#b3261e}
 @media(prefers-color-scheme:dark){:root{--bg:#121613;--card:#1c221e;--ink:#e8ede9;--mut:#9aa69d;--line:#303832;--acc:#49b892;--iod:#f0a060;--kid:#7db4f0;--bad:#ff8a80}}
 *{box-sizing:border-box}
-body{margin:0;font:14px/1.35 -apple-system,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 8px calc(76px + env(safe-area-inset-bottom))}
+body{margin:0;font:14px/1.35 -apple-system,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 8px calc(76px + env(safe-area-inset-bottom));touch-action:pan-y}
 button,input,select,textarea,.b{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px}
 header,nav,footer{display:flex;gap:6px;margin:8px 0}
 header input,nav button,footer>*{flex:1;text-align:center}
@@ -117,6 +117,10 @@ try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){alert('Không lưu đ�
 $('#add').onclick=()=>open(null);
 const move=n=>{const d=new Date((day.value||iso(now))+'T12:00');d.setDate(d.getDate()+n);day.value=iso(d);draw()};
 $('#prev').onclick=()=>move(-1);$('#next').onclick=()=>move(1);day.onchange=draw;
+// Gạt tay sang phải -> ngày mai (+1), gạt tay sang trái -> ngày trước (-1)
+let sx=0,sy=0;
+document.addEventListener('touchstart',e=>{if(dlg.open||e.touches.length>1)return;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});
+document.addEventListener('touchend',e=>{if(!sx||dlg.open)return;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy;sx=0;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy)*1.5)move(dx>0?1:-1)},{passive:true});
 $('#exp').onclick=async()=>{const file=new File([JSON.stringify(db)],'thucdon_'+iso(new Date())+'.json',{type:'application/json'});
 if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file]}).catch(()=>{});
 const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=file.name;a.click()};
