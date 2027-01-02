@@ -33,7 +33,7 @@ function readTxt(text){
     if(m){meal={sang:'Sáng',trua:'Trưa',chieu:'Tối',toi:'Tối'}[m[1]];col=m[2][0]=='n'?0:1;tag='';date=m[3]?mkDate(m[3],m[4]):meal=='Sáng'&&seen.has(col)?d2:d1;if(meal=='Sáng')seen.add(col);continue}
     m=k.match(/^phu\s*(nhi|san)(?![a-z])/);
     if(m){meal='Bữa phụ 15h';col=2;tag=m[1]=='nhi'?'Nhi':'Phụ sản';date=d1;line=line.split(/\s+/).slice(2).join(' ')}
-    else if(/^(mon ngon|thit du tru|sup nt|bun bo hue v)/.test(k)){meal='Khác';col=0;tag='';date=d1}
+    else if(/^(mon ngon|thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
     const name=(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
