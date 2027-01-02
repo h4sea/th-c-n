@@ -37,7 +37,7 @@ function readTxt(text){
     else if(/^(thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
-    const cm=line.match(/^([^:\d]{2,40}):\s*(.*)$/),name=cm?cm[1].trim():(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
+    const cm=line.match(/^([^:\d]{2,40}):\s*(.*)$/),name=cm?cm[1].trim():(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|gà già đẻ|gà già|gà ta|rẻ sườn bò|dẻ sườn bò|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
     const list=db.days[date]=db.days[date]||[],iod=/kieng iod/.test(k),kid=/tre em/.test(k),words=k.split(/\s+/),nw=norm(name).split(/\s+/);
     let best,score=0,skip=0;
     for(const x of list){
@@ -49,7 +49,10 @@ function readTxt(text){
     }
     let qty=(cm?cm[2]:skip?line.split(/\s+/).slice(skip).join(' '):line.slice(name.length)||line).replace(/(\d)\s*kg/gi,'$1 kg').replace(/trẻ em|kiêng iod/gi,'').trim();
     if(!best){
+      // dòng bắt đầu bằng tên món quen thuộc thì phần sau là nguyên liệu
+      const dish=VOCAB.filter(v=>{const w=norm(v).split(/\s+/);return w.every((t,i)=>words[i]==t)&&w.length>1&&/^(pho|bun|my|chao|xoi)$/.test(w[0])}).sort((a,b)=>b.length-a.length)[0];
       let m2=meal,nm=name.replace(/^./,c=>c.toUpperCase()),to=list;
+      if(dish&&!cm){nm=dish;qty=line.split(/\s+/).slice(dish.split(/\s+/).length).join(' ').replace(/(\d)\s*kg/gi,'$1 kg')}
       if(meal=='Sáng'){
         if(/chao/.test(k)){best=list.find(x=>x.meal=='Sáng'&&/^cháo/i.test(x.name));nm='Cháo thịt băm'}
         else if(/^xuong/.test(k)&&last&&last.meal=='Sáng'){best=last;qty=line}

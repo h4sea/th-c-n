@@ -67,6 +67,11 @@ const alike=(a,b,meal)=>{let s=words(a),l=words(b);if(s.length>l.length)[s,l]=[l
 function tidy(){for(const d in db.days){const out=[];for(const x of db.days[d]){
 if(x.name.includes(':')){const [n,...r]=x.name.split(':');x.name=n.trim();x.meat=(r.join(':').trim()+' '+(x.meat||'')).trim()}
 x.meat=(x.meat||'').replace(/^[^\d:]*:\s*/,'');
+// tên nguyên liệu dính vào tên món (vd "Phở gà gà già") thì trả về phần định lượng
+const m=x.name.normalize('NFC').match(/^(.+?)\s+(gà già đẻ|gà già|gà ta|nạm|bò mông|xương gà|rẻ sườn bò|dẻ sườn bò|cua đồng|giò tai)$/i);
+if(m&&/^\s*\d/.test(x.meat)){x.name=m[1];x.meat=m[2]+' '+x.meat.trim()}
+const fixed=x.name.normalize('NFC').replace(/mu[ôồổỗộ]i vừng/gi,'muối vừng');
+if(fixed!=x.name){x.name=fixed;x.ok=1}
 if(x.meal=='Sáng'&&/^(phở|cháo|bún riêu)/i.test(x.name.normalize('NFC'))&&/^Không thấy/.test(x.note||''))x.note='';
 const o=x.meal=='Sáng'&&out.find(o=>o.meal==x.meal&&o.col==x.col&&(o.tag||'')==(x.tag||'')&&alike(o.name,x.name,x.meal));
 if(!o){out.push(x);continue}
