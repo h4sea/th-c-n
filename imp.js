@@ -37,7 +37,7 @@ function readTxt(text){
     else if(/^(thit du tru|sup nt)|ve truoc|dat truoc/.test(k)){meal='Khác';col=0;tag='';date=d1}
     if(!/\d/.test(line))continue;
     k=norm(line);
-    const cm=line.match(/^([^:\d]{2,40}):\s*(.*)$/),name=cm?cm[1].trim():(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm|bò mông|xương gà|cua đồng|giò tai|gà già đẻ|gà già|gà ta|rẻ sườn bò|dẻ sườn bò|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
+    const cm=line.match(/^([^:\d]{2,40}):\s*(.*)$/),name=cm?cm[1].trim():(line.match(/^(.*?)(?=\s+(?:(?:sbb|nm|sv|nv|vg|cg|gs|bc|bm|dsb|sn|nt|ug|n|3c|nạm bò|bò nạm|nạm|bò mông|xương gà|cua đồng|giò tai|gà già đẻ|gà già|gà ta|rẻ sườn bò|dẻ sườn bò|3 chỉ|kiêng iod|trẻ em)\s*)*\d)/i)||[,line])[1];
     const list=db.days[date]=db.days[date]||[],iod=/kieng iod/.test(k),kid=/tre em/.test(k),words=k.split(/\s+/),nw=norm(name).split(/\s+/);
     let best,score=0,skip=0;
     for(const x of list){
